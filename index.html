@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SDGs 不塑永續-淨灘</title>
+  <style>
+    :root{ --header-height:72px; }
+    html,body{ height:100%; margin:0; font-family: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Roboto; }
+    .page{ min-height:100vh; background: linear-gradient(#87CEFA 0%, #c5f0ff 50%, #f0e9d6 52%); overflow:hidden; }
+    header{ position:fixed; left:0; top:0; right:0; height:var(--header-height); display:flex; align-items:center; justify-content:space-between; padding:16px 24px; box-sizing:border-box; }
+    .title{ font-weight:800; font-size:26px; letter-spacing:1px; color:#0b3d91; }
+    .scoreboard{ text-align:right; font-weight:600; color:#073763; }
+    .scoreboard .score{ font-size:20px; }
+    .scoreboard .remaining{ font-size:14px; opacity:.85; }
+    .play-area{ position:relative; width:100%; height:calc(100vh - var(--header-height)); margin-top:var(--header-height); overflow:hidden; }
+    .sand{ position:absolute; left:0; right:0; bottom:0; height:45%; background: linear-gradient(180deg,#f9f7ef 0%, #f1e6c8 100%); box-shadow: inset 0 8px 30px rgba(0,0,0,0.06); }
+    .sea{ position:absolute; left:0; right:0; top:0; height:52%; background: linear-gradient(180deg,#2ca6ff 0%, rgba(255,255,255,0) 60%); opacity:0.25; pointer-events:none; }
+    .trash{ position:absolute; user-select:none; cursor:pointer; transform-origin:center center; transition: transform .25s ease, opacity .25s ease; display:flex; align-items:center; justify-content:center; will-change:transform,opacity; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+    .trash .emoji{ font-size:inherit; }
+    .collected{ opacity:0; transform:scale(.2) rotate(720deg); pointer-events:none; }
+    .modal{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(255,255,255,0.98); border-radius:12px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,.2); display:none; z-index:9999; min-width:300px; text-align:center; }
+    .modal.show{ display:block; }
+    .btn{ display:inline-block; margin-top:12px; padding:10px 16px; border-radius:10px; font-weight:700; background:#0b63c3; color:#fff; text-decoration:none; cursor:pointer; border:none; }
+    @media (max-width:520px){ .title{ font-size:20px } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="title">SDGs 不塑永續-淨灘</div>
+      <div class="scoreboard">
+        <div class="score">分數：<span id="score">0</span></div>
+        <div class="remaining">剩餘垃圾：<span id="remaining">50</span></div>
+      </div>
+    </header>
+
+    <main class="play-area" id="playArea">
+      <div class="sea" aria-hidden="true"></div>
+      <div class="sand" aria-hidden="true"></div>
+    </main>
+
+    <div class="modal" id="modal">
+      <h2 id="modalTitle">任務成功！</h2>
+      <p id="modalText">你已經把海灘清理完畢——地球感謝你 🌍</p>
+      <button class="btn" id="nextBtn">前往下一關</button>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const TYPES = [
+        {name:'保特瓶', emoji:'🧴', size:36, score:20},
+        {name:'紙類', emoji:'📄', size:30, score:8},
+        {name:'餐盒', emoji:'🍱', size:40, score:18},
+        {name:'塑膠袋', emoji:'🛍️', size:34, score:12},
+        {name:'保麗龍', emoji:'🧊', size:28, score:15},
+        {name:'飲料杯', emoji:'🥤', size:32, score:14},
+        {name:'漂流垃圾', emoji:'🪵', size:38, score:10}
+      ];
+
+      const TOTAL = 50;
+      const playArea = document.getElementById('playArea');
+      const scoreEl = document.getElementById('score');
+      const remainingEl = document.getElementById('remaining');
+      const modal = document.getElementById('modal');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalText = document.getElementById('modalText');
+      const nextBtn = document.getElementById('nextBtn');
+
+      let score = 0;
+      let remaining = TOTAL;
+
+      function rand(min, max){ return Math.random()*(max-min)+min; }
+      function randint(min,max){ return Math.floor(rand(min,max+1)); }
+
+      function placeTrash(count){
+        for(let i=0;i<count;i++){
+          const t = TYPES[randint(0,TYPES.length-1)];
+          const el = document.createElement('div');
+          el.className = 'trash';
+          const sizeVariation = rand(-6,8);
+          const size = Math.max(16, t.size + sizeVariation);
+          el.style.width = size + 'px';
+          el.style.height = size + 'px';
+          el.style.fontSize = (size - 6) + 'px';
+          const rot = rand(-180,180);
+          el.style.transform = `rotate(${rot}deg)`;
+          const left = rand(2, 94);
+          const top = rand(52, 86);
+          el.style.left = left + 'vw';
+          el.style.top = top + 'vh';
+          el.innerHTML = `<span class="emoji" aria-hidden="true">${t.emoji}</span>`;
+          el.dataset.name = t.name;
+          const scaledScore = Math.max(1, Math.round(t.score * (size / t.size)));
+          el.dataset.score = scaledScore;
+          el.dataset.collected = 'false';
+          el.style.zIndex = 100 + Math.floor(rand(0,10));
+
+          el.addEventListener('click', function(e){
+            if(el.dataset.collected === 'true') return;
+            el.dataset.collected = 'true';
+            const s = parseInt(el.dataset.score,10) || 5;
+            score += s;
+            remaining -= 1;
+            scoreEl.textContent = score;
+            remainingEl.textContent = remaining;
+            el.classList.add('collected');
+            setTimeout(()=>{ el.remove(); }, 500);
+            if(remaining <= 0) showModal();
+          });
+
+          playArea.appendChild(el);
+        }
+      }
+
+      function showModal(){
+        modalTitle.textContent = '任務成功！';
+        modalText.textContent = `總分：${score} 分 — 你成功清理了海灘！`;
+        modal.classList.add('show');
+      }
+
+      nextBtn.addEventListener('click', ()=>{ location.reload(); });
+
+      function init(){
+        document.querySelectorAll('.trash').forEach(n=>n.remove());
+        score = 0; remaining = TOTAL;
+        scoreEl.textContent = score;
+        remainingEl.textContent = remaining;
+        placeTrash(TOTAL);
+      }
+
+      window.addEventListener('load', init);
+    })();
+  </script>
+</body>
+</html>
